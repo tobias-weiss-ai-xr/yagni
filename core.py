@@ -16,13 +16,7 @@ DECIDE_AFTER = 100 * 86400  # the 100-day rule, in seconds
 CODE_TTL = 15 * 60          # magic codes expire after 15 minutes
 CODE_TRIES = 5              # failed attempts before a code is invalidated
 
-DATA_DIR = os.environ.get("YAGNI_DATA", "data")
-STORE_PATH = os.path.join(DATA_DIR, "lists.json")
-
 EMAIL_RE = re.compile(r"^[^@\s]+@([^.@\s]+\.)+[^.@\s]+$")
-
-STORE = {}  # token -> {"items": [...], "email": ..., "pending": {...}}
-LOGIN_CODES = {}  # ephemeral in-memory: email -> {"code", "expires", "attempts"}
 
 
 # --- pure helpers -----------------------------------------------------------
@@ -60,9 +54,14 @@ def check_code(given, expires_at, attempts, expected, now):
     return True, "ok"
 
 
-# --- store ---------------------------------------------------------------
+def esc(s):
+    return html.escape(str(s), quote=True)
+
+
+# --- store helpers -----------------------------------------------------------
 
 def save_store(path, store):
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(store, f)
@@ -74,16 +73,3 @@ def load_store(path):
         with open(path, encoding="utf-8") as f:
             return json.load(f)
     return {}
-
-
-def save():
-    os.makedirs(DATA_DIR, exist_ok=True)
-    save_store(STORE_PATH, STORE)
-
-
-def load():
-    STORE.update(load_store(STORE_PATH))
-
-
-def esc(s):
-    return html.escape(str(s), quote=True)

@@ -8,57 +8,39 @@ JSON file written atomically.
 import html
 import json
 import os
-import re
 import secrets
 import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
+from core import (
+    CODE_TRIES,
+    CODE_TTL,
+    DECIDE_AFTER,
+    check_code,
+    deadline_for,
+    days_left,
+    load_store,
+    make_code,
+    make_token,
+    save_store,
+    valid_email,
+)
+
 PORT = int(os.environ.get("YAGNI_PORT", "8000"))
 DATA_DIR = os.environ.get("YAGNI_DATA", "data")
 STORE_PATH = os.path.join(DATA_DIR, "lists.json")
-DECIDE_AFTER = 100 * 86400  # the 100-day rule, in seconds
-CODE_TTL = 15 * 60  # magic codes expire after 15 minutes
-CODE_TRIES = 5  # failed attempts before a code is invalidated
 
 STORE = {}  # token -> {"items": [...], "email": ..., "pending": {...}}
 LOGIN_CODES = {}  # email -> {"code", "expires", "attempts"} — ephemeral, in-memory
 LOGIN_STATE = {"email": None}  # ponytail: single pending login (127.0.0.1, single-user); per-client sessions if that ever changes
 
-EMAIL_RE = re.compile(r"^[^@\s]+@([^.@\s]+\.)+[^.@\s]+$")
+
+def esc(s):
+    return html.escape(str(s), quote=True)
 
 
-# --- pure helpers (unit-layer contract) -----------------------------------
-
-def make_token():
-    return secrets.token_urlsafe(16)
-
-
-def make_code():
-    return f"{secrets.randbelow(1000000):06d}"
-
-
-def valid_email(s):
-    return bool(EMAIL_RE.match(s))
-
-
-def deadline_for(created_at):
-    return created_at + DECIDE_AFTER
-
-
-def days_left(decide_at, now):
-    return max(0, (decide_at - now) // 86400)
-
-
-def check_code(given, expires_at, attempts, expected, now):
-    """One magic-code attempt -> (ok, reason)."""
-    if attempts >= CODE_TRIES:
-        return False, "locked"
-    if now >= expires_at:
-        return False, "expired"
-    if not secrets.compare_digest(str(given), str(expected)):
-        return False, "wrong"
-    return True, "ok"
+# --- store helpers (use core's load_store / save_store with STORE_PATH) --
 
 
 # --- store ----------------------------------------------------------------

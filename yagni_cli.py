@@ -16,13 +16,15 @@ import sys
 
 # Import core logic
 from core import (
-    STORE_PATH,
     make_token,
     deadline_for,
     days_left,
     save_store,
     load_store,
 )
+
+DATA_DIR = os.environ.get("YAGNI_DATA", "data")
+STORE_PATH = os.path.join(DATA_DIR, "lists.json")
 
 STORE = {}
 
@@ -31,7 +33,6 @@ def load():
     STORE.update(load_store(STORE_PATH))
 
 def save():
-    os.makedirs(os.path.dirname(STORE_PATH) or ".", exist_ok=True)
     save_store(STORE_PATH, STORE)
 
 
